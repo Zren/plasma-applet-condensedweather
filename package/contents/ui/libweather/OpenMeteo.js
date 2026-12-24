@@ -53,7 +53,7 @@ function forecastUrl(place) {
         + "&longitude=" + encodeURIComponent(place.longitude)
         + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m"
         + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-        + "&hourly=visibility&temperature_unit=celsius&wind_speed_unit=kmh&timezone=auto&forecast_days=14"
+        + "&hourly=visibility,temperature_2m,weather_code,precipitation_probability,is_day&temperature_unit=celsius&wind_speed_unit=kmh&timezone=auto&forecast_days=14"
 }
 
 function validForecast(response) {
@@ -163,6 +163,47 @@ function currentVisibility(response) {
         if (typeof hourly.time[i] === "string" && hourly.time[i].slice(0, 13) === hour)
             return number(hourly.visibility[i])
     return NaN
+}
+
+// Return only upcoming local forecast hours, never the already elapsed hour.
+function upcomingHours(response, limit) {
+    var hourly = response && response.hourly
+    var current = response && response.current
+    var result = []
+    if (!hourly || !current || typeof current.time !== "string"
+            || !Array.isArray(hourly.time) || !Array.isArray(hourly.temperature_2m)
+            || !Array.isArray(hourly.weather_code))
+        return result
+    var timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+    if (!timestampPattern.test(current.time))
+        return result
+
+    var previous = ""
+    for (var i = 0; i < hourly.time.length && result.length < limit; i++) {
+        var timestamp = hourly.time[i]
+        if (typeof timestamp !== "string" || !timestampPattern.test(timestamp)
+                || timestamp <= current.time || timestamp <= previous)
+            continue
+        previous = timestamp
+
+        var temp = number(hourly.temperature_2m[i])
+        var code = number(hourly.weather_code[i])
+        var probability = Array.isArray(hourly.precipitation_probability)
+            ? number(hourly.precipitation_probability[i]) : NaN
+        if (probability < 0 || probability > 100)
+            probability = NaN
+        var day = Array.isArray(hourly.is_day) ? hourly.is_day[i] : undefined
+
+        result.push({
+            time: timestamp.slice(11, 16),
+            timestamp: timestamp,
+            temperature: temp,
+            code: code,
+            probability: probability,
+            icon: iconName(code, day === 0 ? false : true)
+        })
+    }
+    return result
 }
 
 function directionIndex(degrees) {

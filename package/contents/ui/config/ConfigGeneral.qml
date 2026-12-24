@@ -32,6 +32,12 @@ LibConfig.FormKCM {
 		text: i18n("Show weather details")
 	}
 
+    LibConfig.CheckBox {
+        configKey: "showHourlyForecast"
+        text: i18n("Show hourly forecast")
+        enabled: showDetails.checked
+    }
+
 	QQC2.Label {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap

@@ -8,6 +8,7 @@ ColumnLayout {
 	spacing: Kirigami.Units.smallSpacing
 
 	property var model
+    readonly property bool showHourly: hourlyForecast.visible
 
 	//--- Settings
 	readonly property int detailsFontSize: plasmoid.configuration.detailsFontSize * Screen.devicePixelRatio
@@ -106,6 +107,29 @@ ColumnLayout {
 		opacity: 0.6
 		wrapMode: Text.Wrap
 	}
+
+    Item {
+        visible: hourlyForecast.visible
+        Layout.fillHeight: true
+        Layout.preferredHeight: 0
+    }
+
+    HourlyForecastView {
+        id: hourlyForecast
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
+        fontSize: detailsView.detailsFontSize
+        model: weatherData.hourlyForecastModel
+        visible: plasmoid.configuration.showHourlyForecast
+                 && model.length > 0
+                 && forecastLayout.height >= Math.max(320 * Screen.devicePixelRatio, fontSize * 24)
+    }
+
+    Item {
+        visible: hourlyForecast.visible
+        Layout.fillHeight: true
+        Layout.preferredHeight: 0
+    }
 
 	NoticesListView {
 		Layout.fillWidth: true

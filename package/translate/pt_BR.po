@@ -238,3 +238,12 @@ msgstr "Tempo"
 
 msgid "Loading weather…"
 msgstr "Carregando dados meteorológicos…"
+
+msgid "Show hourly forecast"
+msgstr "Exibir previsão por hora"
+
+msgid "Next hours"
+msgstr "Próximas horas"
+
+msgid "Precipitation probability"
+msgstr "Probabilidade de precipitação"

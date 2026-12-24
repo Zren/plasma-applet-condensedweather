@@ -50,3 +50,27 @@ assert.equal(m.iconName(51,true),"weather-showers-scattered");
 assert.equal(m.iconName(95,true),"weather-storm");
 assert.equal(m.iconName(null,true),"weather-none-available");
 console.log("Open-Meteo JavaScript tests: PASS");
+
+const evening = {
+  current: {time:"2026-12-24T22:30"},
+  hourly: {
+    time:["2026-12-24T22:00","2026-12-24T23:00","2026-12-25T00:00","2026-12-25T01:00","2026-12-25T02:00","2026-12-25T03:00"],
+    temperature_2m:[25,24,23,22,21,20],
+    weather_code:[2,0,2,61,3,0],
+    precipitation_probability:[11,0,null,80,40,4],
+    is_day:[0,0,0,0,0,0]
+  }
+};
+const hours=m.upcomingHours(evening,4);
+assert.equal(hours.length,4);
+assert.equal(hours[0].time,"23:00");
+assert.equal(hours[1].timestamp,"2026-12-25T00:00");
+assert.equal(hours[0].icon,"weather-clear-night");
+assert.equal(hours[0].probability,0);
+assert(Number.isNaN(hours[1].probability));
+assert.equal(hours[2].temperature,22);
+assert.equal(hours[3].time,"02:00");
+assert.equal(m.upcomingHours({current:evening.current},4).length,0);
+assert.equal(m.upcomingHours({...evening,current:{time:"2026-12-24T23:00"}},4)[0].time,"00:00");
+assert(m.forecastUrl(city).includes("hourly=visibility,temperature_2m,weather_code,precipitation_probability,is_day"));
+console.log("Hourly forecast tests: PASS");

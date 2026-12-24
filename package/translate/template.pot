@@ -240,3 +240,12 @@ msgstr ""
 
 msgid "Loading weather…"
 msgstr ""
+
+msgid "Show hourly forecast"
+msgstr ""
+
+msgid "Next hours"
+msgstr ""
+
+msgid "Precipitation probability"
+msgstr ""

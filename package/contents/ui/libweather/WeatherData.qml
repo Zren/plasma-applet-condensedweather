@@ -131,10 +131,13 @@ QtObject {
         }
     }
 
-    function dayLabel(value) {
+    function dayLabel(value, locale) {
         var parts = value.split("-")
         // Construct a date from calendar fields (not a UTC ISO date).
-        return Qt.formatDate(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12), "ddd")
+        var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12)
+        // QLocale numbers Monday as 1 and Sunday as 7; JS Date uses Sunday = 0.
+        // Use the active regional locale rather than the generic QDate format.
+        return (locale || Qt.locale()).dayName(date.getDay() || 7, Locale.ShortFormat)
     }
 
     readonly property var current: hasData ? response.current : ({})
@@ -165,6 +168,22 @@ QtObject {
             })
         }
         return model
+    }
+
+    // Four upcoming hourly slots in the selected city's local time.
+    readonly property var hourlyForecastModel: {
+        if (!hasData)
+            return []
+        return Meteo.upcomingHours(response, 4).map(function(hour) {
+            return {
+                time: hour.time,
+                timestamp: hour.timestamp,
+                temperature: hour.temperature,
+                icon: hour.icon,
+                probability: hour.probability,
+                condition: root.conditionLabel(hour.code)
+            }
+        })
     }
 
     function formatTemp(value, rounded, degreesOnly) {
