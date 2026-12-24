@@ -102,3 +102,141 @@ msgstr ""
 #: ../contents/ui/main.qml
 msgid "Refresh"
 msgstr ""
+
+msgid "Clear sky"
+msgstr ""
+
+msgid "Mainly clear"
+msgstr ""
+
+msgid "Partly cloudy"
+msgstr ""
+
+msgid "Overcast"
+msgstr ""
+
+msgid "Fog"
+msgstr ""
+
+msgid "Light drizzle"
+msgstr ""
+
+msgid "Drizzle"
+msgstr ""
+
+msgid "Freezing drizzle"
+msgstr ""
+
+msgid "Light rain"
+msgstr ""
+
+msgid "Rain"
+msgstr ""
+
+msgid "Heavy rain"
+msgstr ""
+
+msgid "Freezing rain"
+msgstr ""
+
+msgid "Snow"
+msgstr ""
+
+msgid "Rain showers"
+msgstr ""
+
+msgid "Snow showers"
+msgstr ""
+
+msgid "Thunderstorm"
+msgstr ""
+
+msgid "Thunderstorm with hail"
+msgstr ""
+
+msgid "Unknown conditions"
+msgstr ""
+
+msgid "%1 (rain: %2%)"
+msgstr ""
+
+msgid "Feels like:"
+msgstr ""
+
+msgid "Visibility:"
+msgstr ""
+
+msgid "Surface pressure:"
+msgstr ""
+
+msgid "Humidity:"
+msgstr ""
+
+msgid "SW"
+msgstr ""
+
+msgid "W"
+msgstr ""
+
+msgid "NW"
+msgstr ""
+
+msgid "Weather update failed. Check your connection and try again."
+msgstr ""
+
+msgid "Weather request timed out. Try again later."
+msgstr ""
+
+msgid "Invalid weather response. Try again later."
+msgstr ""
+
+msgid "Location search failed. Check your connection and try again."
+msgstr ""
+
+msgid "Location search timed out."
+msgstr ""
+
+msgid "Invalid location response. Try again later."
+msgstr ""
+
+msgid "No locations found."
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Choose a location again."
+msgstr ""
+
+msgid "Weather data adapted from %1; location data from %2. %3."
+msgstr ""
+
+msgid "Official weather warnings are not provided by Open-Meteo."
+msgstr ""
+
+msgid "System default"
+msgstr ""
+
+msgid "Celsius (°C)"
+msgstr ""
+
+msgid "Fahrenheit (°F)"
+msgstr ""
+
+msgid "Kelvin (K)"
+msgstr ""
+
+msgid "Knots (kn)"
+msgstr ""
+
+msgid "Weather data: %1 (local time)"
+msgstr ""
+
+msgid "Update failed — showing last available data."
+msgstr ""
+
+msgid "Weather"
+msgstr ""
+
+msgid "Loading weather…"
+msgstr ""

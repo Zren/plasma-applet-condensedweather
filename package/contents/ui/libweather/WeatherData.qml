@@ -1,417 +1,219 @@
-// Version 10
-
-// For testing the DataSource, enable the dataengine debug logging with:
-// QT_LOGGING_RULES="kde.dataengine.weather=true" plasmoidviewer ...
-
+// Open-Meteo backend for Condensed Weather.
+// SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
-import QtQuick.Layouts
-import org.kde.plasma.plasma5support as Plasma5Support
-
-import org.kde.plasma.private.weather as WeatherPlugin
+import "OpenMeteo.js" as Meteo
 
 QtObject {
-	// readonly property string weatherSource: 'bbcukmet|weather|City of London, Greater London|2643741'
-	// readonly property string weatherSource: 'envcan|weather|Toronto, ON'
-	// readonly property string weatherSource: 'noaa|weather|New York City, Central Park, NY'
-	// readonly property string weatherSource: 'wettercom|weather|London, London, GB|GB0KI0101;London'
+    id: root
 
-	// readonly property string weatherSource: 'bbcukmet|weather|Toronto, Canada|6167865' // No Data
-	// readonly property string weatherSource: 'noaa|weather|TORONTO CITY, ON' // No Data
+    property var configuration: plasmoid ? plasmoid.configuration : null
+    readonly property string weatherSource: configuration ? configuration.source : ""
+    readonly property var place: Meteo.parseSource(weatherSource)
+    readonly property bool needsConfiguring: !place
+    readonly property bool hasData: response !== null
+    readonly property bool weatherSourceIsEnvcan: false
+    readonly property bool dataStartsWithNight: false
+    readonly property int updateInterval: configuration ? Math.max(30, Math.min(3600, configuration.updateInterval || 30)) : 30
 
-	readonly property string weatherSource: plasmoid.configuration.source
+    property var response: null
+    property var request: null
+    property var requestFactory: function() { return new XMLHttpRequest() }
+    property bool connectingToSource: false
+    property bool initialized: false
+    property string errorMessage: ""
+    readonly property bool stale: hasData && !!errorMessage
 
-	readonly property bool needsConfiguring: !weatherSource
-	readonly property bool hasData: !needsConfiguring && !connectingToSource
-	readonly property var data: weatherDataSource.currentData || {}
+    property QtObject displayUnits: DisplayUnits { configuration: root.configuration }
 
-	property QtObject displayUnits: DisplayUnits { id: displayUnits }
+    function cancelRequest() {
+        var old = request
+        request = null
+        timeoutTimer.stop()
+        connectingToSource = false
+        if (old)
+            old.abort()
+    }
 
-	// EnvCan
-	readonly property bool weatherSourceIsEnvcan: weatherSource.indexOf('envcan|') == 0
-	readonly property bool dataStartsWithNight: {
-		if (weatherSourceIsEnvcan) {
-			// https://github.com/KDE/plasma-workspace/blob/master/dataengines/weather/CMakeLists.txt#L1
-			// https://github.com/KDE/plasma-workspace/blob/master/dataengines/weather/ions/envcan/ion_envcan.cpp#L1580
-			return todaysDayLabel == i18ndc("plasma_engine_weather", "Short for tonight", "nite")
-		} else {
-			return false
-		}
-	}
+    function refresh() {
+        var selectedPlace = Meteo.parseSource(weatherSource)
+        if (!selectedPlace || !initialized)
+            return
+        cancelRequest()
+        var incoming = requestFactory()
+        request = incoming
+        connectingToSource = true
+        // Keep an existing error visible until a successful refresh.
+        incoming.onreadystatechange = function() {
+            if (incoming.readyState !== XMLHttpRequest.DONE || root.request !== incoming)
+                return
+            root.request = null
+            timeoutTimer.stop()
+            root.connectingToSource = false
+            if (incoming.status !== 200) {
+                root.errorMessage = i18n("Weather update failed. Check your connection and try again.")
+                return
+            }
+            try {
+                var next = JSON.parse(incoming.responseText)
+                if (!Meteo.validForecast(next))
+                    throw new Error("Invalid forecast")
+                root.response = next
+                root.errorMessage = ""
+            } catch (error) {
+                root.errorMessage = i18n("Invalid weather response. Try again later.")
+            }
+        }
+        try {
+            incoming.open("GET", Meteo.forecastUrl(selectedPlace))
+            timeoutTimer.restart()
+            incoming.send()
+        } catch (error) {
+            cancelRequest()
+            errorMessage = i18n("Weather update failed. Check your connection and try again.")
+        }
+    }
 
-	readonly property int updateInterval: 30
-	property bool connectingToSource: false
+    onWeatherSourceChanged: {
+        if (!initialized) return
+        cancelRequest()
+        response = null
+        errorMessage = ""
+        refresh()
+    }
 
-	function refresh() {
-		// console.log(plasmoid.pluginName, 'WeatherData.refresh()')
-		weatherDataSource.disconnectSource(weatherSource)
-		weatherDataSource.removeSource(weatherSource)
-		refreshTimer.restart()
-	}
-	property var refreshTimer: Timer {
-		id: refreshTimer
-		interval: 100
-		onTriggered: connectWeatherSource()
-	}
-	function connectWeatherSource() {
-		weatherDataSource.connectSource(weatherSource)
-	}
-	// onOberservationTimestampChanged: console.log(plasmoid.pluginName, 'oberservationTimestamp', oberservationTimestamp)
+    property Timer timeoutTimer: Timer {
+        interval: 30000
+        onTriggered: {
+            root.cancelRequest()
+            root.errorMessage = i18n("Weather request timed out. Try again later.")
+        }
+    }
 
+    property Timer refreshTimer: Timer {
+        interval: root.updateInterval * 60000
+        repeat: true
+        running: root.initialized && !root.needsConfiguring
+        onTriggered: root.refresh()
+    }
 
-	property var weatherDataSource: Plasma5Support.DataSource {
-		id: weatherDataSource
-		engine: "weather"
-		connectedSources: weatherSource
-		interval: updateInterval * 60 * 1000
+    Component.onCompleted: {
+        initialized = true
+        refresh()
+    }
+    Component.onDestruction: {
+        initialized = false
+        if (request) {
+            request.onreadystatechange = function() {}
+            request.abort()
+        }
+    }
 
-		onConnectedSourcesChanged: {
-			// console.log('onConnectedSourcesChanged', connectedSources)
-			if (weatherSource && !currentData) {
-				connectingToSource = true
-				plasmoid.busy = true
-				connectionTimeoutTimer.start()
-			}
-		}
+    function conditionLabel(code) {
+        switch (Meteo.conditionGroup(code)) {
+        case "clear": return i18n("Clear sky")
+        case "mainly-clear": return i18n("Mainly clear")
+        case "partly-cloudy": return i18n("Partly cloudy")
+        case "overcast": return i18n("Overcast")
+        case "fog": return i18n("Fog")
+        case "light-drizzle": return i18n("Light drizzle")
+        case "drizzle": return i18n("Drizzle")
+        case "freezing-drizzle": return i18n("Freezing drizzle")
+        case "light-rain": return i18n("Light rain")
+        case "rain": return i18n("Rain")
+        case "heavy-rain": return i18n("Heavy rain")
+        case "freezing-rain": return i18n("Freezing rain")
+        case "snow": return i18n("Snow")
+        case "showers": return i18n("Rain showers")
+        case "snow-showers": return i18n("Snow showers")
+        case "thunderstorm": return i18n("Thunderstorm")
+        case "thunderstorm-hail": return i18n("Thunderstorm with hail")
+        default: return i18n("Unknown conditions")
+        }
+    }
 
-		readonly property var currentData: data[weatherSource]
+    function dayLabel(value) {
+        var parts = value.split("-")
+        // Construct a date from calendar fields (not a UTC ISO date).
+        return Qt.formatDate(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12), "ddd")
+    }
 
-		onCurrentDataChanged: {
-			if (currentData) {
-				connectionTimeoutTimer.stop()
-				connectingToSource = false
-				plasmoid.busy = false
-				// logCurrentData()
-			}
-		}
+    readonly property var current: hasData ? response.current : ({})
+    readonly property string currentConditionIconName: Meteo.iconName(current.weather_code, current.is_day !== 0)
+    readonly property string currentConditions: hasData ? conditionLabel(current.weather_code) : ""
+    readonly property real currentTemp: Meteo.number(current.temperature_2m)
+    readonly property string location: place ? place.name : ""
+    readonly property string oberservationTimestamp: current.time || ""
+    readonly property string localUpdateTime: oberservationTimestamp.replace("T", " ")
+    readonly property string todaysForecastLabel: dailyForecastModel.length ? dailyForecastModel[0].forecastLabel : currentConditions
+    readonly property var dailyForecastModel: {
+        if (!hasData)
+            return []
+        var daily = response.daily
+        var model = []
+        for (var i = 0; i < daily.time.length; i++) {
+            var code = daily.weather_code[i]
+            var condition = conditionLabel(code)
+            var probability = Meteo.number(daily.precipitation_probability_max[i])
+            model.push({
+                dayLabel: dayLabel(daily.time[i]),
+                forecastIcon: Meteo.iconName(code, true),
+                condition: condition,
+                tempHigh: Meteo.number(daily.temperature_2m_max[i]),
+                tempLow: Meteo.number(daily.temperature_2m_min[i]),
+                popPercent: probability,
+                forecastLabel: isFinite(probability) ? i18n("%1 (rain: %2%)", condition, probability) : condition
+            })
+        }
+        return model
+    }
 
-		function logCurrentData() {
-			var keys = Object.keys(currentData)
-			for (var i = 0; i < keys.length; i++) {
-				var key = keys[i]
-				var value = currentData[key]
-				console.log('currentData["' + key + '"]', value)
-			}
-		}
-	}
+    function formatTemp(value, rounded, degreesOnly) {
+        if (!isFinite(value))
+            return ""
+        var unit = displayUnits.temperatureUnitId
+        var converted = Meteo.temperature(value, unit)
+        var formatted = Number(converted).toLocaleString(Qt.locale(), "f", rounded ? 0 : 1)
+        return formatted + (degreesOnly && unit !== 6000 ? "°" : " " + Meteo.temperatureSymbol(unit))
+    }
 
-	property var connectionTimeoutTimer: Timer {
-		id: connectionTimeoutTimer
+    function formatTempShort(value) {
+        return formatTemp(value, true, true)
+    }
 
-		interval: 60 * 1000 // 1 min
-		repeat: false
-		onTriggered: {
-			connectingToSource = false
-			plasmoid.busy = false
-			// TODO: inform user
-			var sourceTokens = weatherSource.split("|")
-			var foo = i18nd("plasma_applet_org.kde.plasma.weather", "Weather information retrieval for %1 timed out.", sourceTokens[2])
-			console.log(plasmoid.pluginName, foo)
-		}
-	}
+    function formatValue(pair, precision) {
+        return Number(pair[0]).toLocaleString(Qt.locale(), "f", precision) + " " + pair[1]
+    }
 
-	function parseForecast(dayIndex) {
-		var key = "Short Forecast Day " + dayIndex
-		var value = data[key]
-		var tokens = ["", "weather-none-available", "", "", "", ""]
-		if (value) {
-			tokens = value.split("|")
-			if (tokens.length >= 6) {
-				tokens[3] = parseInt(tokens[3], 10)
-				tokens[4] = parseInt(tokens[4], 10)
-				tokens[5] = parseInt(tokens[5], 10)
-				return tokens
-			}
-		}
-		// console.log('parseForecast(' + dayIndex + ')', tokens)
-		return tokens
-	}
+    readonly property var detailsModel: {
+        if (!hasData)
+            return []
+        var model = []
+        var apparent = Meteo.number(current.apparent_temperature)
+        if (isFinite(apparent))
+            model.push({label: i18n("Feels like:"), text: formatTemp(apparent, false, false)})
+        var speed = Meteo.number(current.wind_speed_10m)
+        if (isFinite(speed)) {
+            var index = Meteo.directionIndex(Meteo.number(current.wind_direction_10m))
+            var directions = [i18n("N"), i18n("NE"), i18n("E"), i18n("SE"), i18n("S"), i18n("SW"), i18n("W"), i18n("NW")]
+            var unit = displayUnits.windSpeedUnitId
+            var windText = formatValue(Meteo.wind(speed, unit), unit === 9008 ? 0 : 1)
+            if (speed > 0 && index >= 0)
+                windText = directions[index] + " " + windText
+            model.push({label: i18n("Wind:"), text: windText})
+        }
+        var visibility = Meteo.currentVisibility(response)
+        if (isFinite(visibility))
+            model.push({label: i18n("Visibility:"), text: formatValue(Meteo.visibility(visibility, displayUnits.visibilityUnitId), 1)})
+        var pressure = Meteo.number(current.surface_pressure)
+        if (isFinite(pressure))
+            model.push({label: i18n("Surface pressure:"), text: formatValue(Meteo.pressure(pressure, displayUnits.pressureUnitId), displayUnits.pressureUnitId === 5028 ? 2 : 1)})
+        var humidity = Meteo.number(current.relative_humidity_2m)
+        if (isFinite(humidity))
+            model.push({label: i18n("Humidity:"), text: Number(humidity).toLocaleString(Qt.locale(), "f", 0) + "%"})
+        return model
+    }
 
-	function parseForecastLabel(tokens) {
-		var condition = tokens[2]
-		var probability = tokens[5] // popPercent
-		if (probability !== "N/U" && probability !== "N/A" && !!probability) {
-			return i18ndc("plasma_applet_org.kde.plasma.weather",
-				"certain weather condition (probability percentage)",
-				"%1 (%2 %)", condition, probability)
-		} else {
-			return condition
-		}
-	}
-
-	property string oberservationTimestamp: {
-		return data["Observation Timestamp"] || ""
-	}
-	property string location: {
-		return data["Place"] || ""
-	}
-
-	readonly property var todaysWeather: parseForecast(0) // currentData["Short Forecast Day 0"]
-	readonly property string todaysDayLabel: todaysWeather[0]
-	readonly property string todaysForecastIcon: todaysWeather[1]
-	readonly property string todaysCondition: todaysWeather[2]
-	readonly property var todaysTempHigh: todaysWeather[3]
-	readonly property var todaysTempLow: todaysWeather[4]
-	readonly property var todaysPopPercent: todaysWeather[5]
-	readonly property string todaysForecastLabel: parseForecastLabel(todaysWeather)
-
-	// The Util module is only available to other widgets in Plasma 5.13+.
-	// So we need to wrap this function to support Plasma 5.12 LTS.
-	// * https://github.com/KDE/kdeplasma-addons/blob/Plasma/5.12/applets/weather/plugin/plugin.cpp#L110
-	// * https://github.com/KDE/kdeplasma-addons/blob/Plasma/5.13/applets/weather/plugin/plugin.cpp#L110
-	function existingWeatherIconName(iconName) {
-		if (typeof WeatherPlugin["Util"] !== "undefined") {
-			// Plasma 5.13+
-			return WeatherPlugin.Util.existingWeatherIconName(iconName)
-		} else {
-			// <= Plasma 5.12
-			return iconName
-		}
-	}
-	function percentToDisplayString(percent) {
-		if (typeof WeatherPlugin["Util"] !== "undefined") {
-			// Plasma 5.13+
-			return WeatherPlugin.Util.percentToDisplayString(percent)
-		} else {
-			// <= Plasma 5.12
-			return percent + ' %'
-		}
-	}
-	function valueToDisplayString(displayUnitType, value, valueUnitType, precision) {
-		if (typeof WeatherPlugin["Util"] !== "undefined") {
-			// Plasma 5.13+
-			return WeatherPlugin.Util.valueToDisplayString(displayUnitType, value, valueUnitType, precision)
-		} else {
-			// <= Plasma 5.12
-			return value.toFixed(precision)
-		}
-	}
-	function temperatureToDisplayString(displayUnitType, value, valueUnitType, rounded, degreesOnly) {
-		if (typeof WeatherPlugin["Util"] !== "undefined") {
-			// Plasma 5.13+
-			// rounded = typeof rounded === 'boolean' ? rounded : false
-			// degreesOnly = typeof degreesOnly === 'boolean' ? degreesOnly : false
-			return WeatherPlugin.Util.temperatureToDisplayString(displayUnitType, value, valueUnitType, rounded, degreesOnly)
-		} else {
-			// <= Plasma 5.12
-			return Math.round(value) + '°'
-		}
-	}
-
-	property string currentConditionIconName: {
-		var conditionIconName = data["Condition Icon"]
-		if (!conditionIconName || conditionIconName == "weather-none-available") {
-			conditionIconName = todaysForecastIcon
-		}
-		return conditionIconName ? existingWeatherIconName(conditionIconName) : "weather-none-available"
-	}
-
-	property string currentConditions: {
-		return data["Current Conditions"] || todaysForecastLabel || ""
-	}
-
-	property var currentTemp: {
-		return isNaN(data["Temperature"]) ? NaN : data["Temperature"]
-	}
-
-	readonly property int forecastDayCount: parseInt((data && data["Total Weather Days"]) || "", 10)
-	function parseDailyForecastModel() {
-		var model = []
-
-		if (isNaN(forecastDayCount) || forecastDayCount <= 0) {
-			return model
-		}
-
-		for (var i = 0; i < forecastDayCount; i++) {
-			if (typeof data["Short Forecast Day " + i] === "undefined") {
-				// "Total Weather Days" can be "7", however there might not be a "Short Forecast Day 6"
-				break
-			}
-			var tokens = parseForecast(i)
-			var item = {
-				dayLabel: tokens[0],
-				forecastIcon: existingWeatherIconName(tokens[1]),
-				condition: tokens[2],
-				tempHigh: tokens[3],
-				tempLow: tokens[4],
-				popPercent: tokens[5],
-				forecastLabel: parseForecastLabel(tokens),
-			}
-			model.push(item)
-		}
-		return model
-	}
-	property var dailyForecastModel: data ? parseDailyForecastModel() : []
-	// onDailyForecastModelChanged: console.log('dailyForecastModel', JSON.stringify(dailyForecastModel, null, '  '))
-
-	// To find a specific to test warnings, check the EnvCan national map at:
-	// https://weather.gc.ca/warnings/index_e.html
-	function parseNoticeList(totalKey, itemKey) {
-		var model = []
-		var noticesCount = parseInt(data["Total "+totalKey+" Issued"] || "", 10) // data["Total Warnings Issued"]
-		if (isNaN(noticesCount)) {
-			noticesCount = 0
-		}
-		for (var i = 0; i < noticesCount; ++i) {
-			var notice = {
-				"description": data[itemKey+" Description "+i], // data["Warning Description 0"]
-				"url": data[itemKey+" Info "+i], // data["Warning Info 0"]
-			}
-			model.push(notice)
-		}
-		// console.log(totalKey, JSON.stringify(model, null, '  '))
-		return model
-	}
-	property var warningsModel: parseNoticeList("Warnings", "Warning")
-	property var watchesModel: parseNoticeList("Watches", "Watch")
-
-
-	readonly property int invalidUnit: -1 //TODO: make KUnitConversion::InvalidUnit usable here
-	function getNumber(key) {
-		var number = data[key];
-		if (typeof number === "string") {
-			var parsedNumber = parseFloat(number);
-			return isNaN(parsedNumber) ? null : parsedNumber;
-		}
-		return (typeof number !== "undefined") && (number !== "") ? number : null;
-	}
-	function getNumberOrString(key) {
-		var number = data[key]
-		return (typeof number !== "undefined") && (number !== "") ? number : null
-	}
-
-	function formatTemp(value, rounded, degreesOnly) {
-		var valueUnitType = data["Temperature Unit"] || invalidUnit
-		var displayUnitType = displayUnits.temperatureUnitId
-		var text = temperatureToDisplayString(displayUnitType, value, valueUnitType, rounded, degreesOnly)
-		if (degreesOnly) {
-			// Remove space between number and degree symbol
-			text = text.replace(' ', '')
-		}
-		return text
-	}
-	function formatTempShort(value) {
-		return formatTemp(value, true, true)
-	}
-
-	function getDetailsItemAndUnits(valueKey, reportUnitKey) {
-		var reportUnit = data[reportUnitKey] || invalidUnit
-		var displayUnit
-		if (reportUnitKey == "Temperature Unit") {
-			displayUnit = displayUnits.temperatureUnitId
-		} else if (reportUnitKey == "Visibility Unit") {
-			displayUnit = displayUnits.visibilityUnitId
-		} else if (reportUnitKey == "Pressure Unit") {
-			displayUnit = displayUnits.pressureUnitId
-		} else {
-			displayUnit = reportUnit
-		}
-		var value = getNumberOrString(valueKey)
-		if (value) {
-			if (reportUnit !== invalidUnit) {
-				value = valueToDisplayString(displayUnit, value, reportUnit, 1)
-			}
-			return value
-		} else {
-			return null
-		}
-	}
-	readonly property var detailsModel: {
-		var model = []
-
-		// windchill
-		var windchill = getDetailsItemAndUnits("Windchill", "Temperature Unit")
-		if (windchill) {
-			model.push({
-				"label": i18ndc("plasma_applet_org.kde.plasma.weather", "@label", "Windchill:"),
-				"text": windchill,
-			})
-		}
-
-		// speedUnitId: LocaleDefault = 0, MeterPerSecond = 9000, KilometerPerHour = 9001, MilePerHour = 9002, Knot = 9005, Beaufort = 9008
-		var reportWindSpeedUnit = data["Wind Speed Unit"] || invalidUnit
-		var displaySpeedUnit = displayUnits.windSpeedUnitId
-
-		var windDirection = data["Wind Direction"] || ""
-		var windSpeed = getNumberOrString("Wind Speed")
-		var windSpeedText
-		if (windSpeed !== null && windSpeed !== "") {
-			var windSpeedNumeric = (typeof windSpeed !== 'number') ? parseFloat(windSpeed) : windSpeed
-			if (!isNaN(windSpeedNumeric)) {
-				if (windSpeedNumeric !== 0) {
-					windSpeedText = valueToDisplayString(displaySpeedUnit, windSpeedNumeric, reportWindSpeedUnit, 1)
-					if (windDirection) {
-						windSpeedText = i18ndc("plasma_applet_org.kde.plasma.weather", "winddirection windspeed", "%1 %2", windDirection, windSpeedText)
-					}
-				} else {
-					windSpeedText = i18ndc("plasma_applet_org.kde.plasma.weather", "Wind condition", "Calm")
-				}
-			} else {
-				// TODO: i18n?
-				windSpeedText = windSpeed
-			}
-			model.push({
-				"label": i18n("Wind:"),
-				"text": windSpeedText,
-			})
-		}
-
-		// visibilityUnitId: LocaleDefault = 0, Kilometer = 2007, Mile = 2024
-		var visibility = getDetailsItemAndUnits("Visibility", "Visibility Unit")
-		if (visibility) {
-			model.push({
-				"label": i18ndc("plasma_applet_org.kde.plasma.weather", "@label", "Visibility:"),
-				"text": visibility,
-			})
-		}
-
-		// pressureUnitId: LocaleDefault = 0, Hectopascal = 5008, Kilopascal = 5007, Millibar = 5022, InchesOfMercury = 5028
-		var pressure = getDetailsItemAndUnits("Pressure", "Pressure Unit")
-		if (pressure) {
-			model.push({
-				"label": i18ndc("plasma_applet_org.kde.plasma.weather", "@label", "Pressure:"),
-				"text": pressure,
-			})
-		}
-
-		// humitity
-		var humidity = getNumber("Humidity")
-		if (humidity !== null) {
-			model.push({
-				"label": i18ndc("plasma_applet_org.kde.plasma.weather", "@label", "Humidity:"),
-				"text": percentToDisplayString(humidity),
-			})
-		}
-
-		// console.log('model', JSON.stringify(model, null, '\t'))
-		return model
-	}
-
-	// property Timer testTimer: Timer {
-	// 	repeat: true
-	// 	running: true
-	// 	interval: 400
-	// 	onTriggered: currentTemp += 1
-	// }
-
-	// property Timer testTimer: Timer {
-	// 	repeat: true
-	// 	running: true
-	// 	interval: 1000
-	// 	onTriggered: plasmoid.configuration.source = 'envcan|weather|Toronto, ON'
-	// }
-
-	// readonly property bool needsConfiguring: false
-	// readonly property bool hasData: true
-	// readonly property var data: testData
-	// property var testData: {
-	// 	var data = {}
-	// 	data["Short Forecast Day 0"] = "31|weather-few-clouds|Mostly Sunny|17|10|"
-	// 	data["Short Forecast Day 1"] = "1|weather-clouds|Partly Sunny|21|18|"
-	// 	data["Short Forecast Day 2"] = "2|weather-clouds|Partly Sunny|37|29|"
-	// 	data["Short Forecast Day 3"] = "3|weather-overcast|Mostly Cloudy|41|33|"
-	// 	data["Short Forecast Day 4"] = "4|weather-showers|Slight Chance Rain|49|41|"
-	// 	data["Short Forecast Day 5"] = "5|weather-showers|Slight Chance Rain|55|38|"
-	// 	data["Total Weather Days"] = "7"
-	// 	return data
-	// }
+    // Open-Meteo forecast endpoint does not provide official weather alerts.
+    readonly property var warningsModel: []
+    readonly property var watchesModel: []
 }

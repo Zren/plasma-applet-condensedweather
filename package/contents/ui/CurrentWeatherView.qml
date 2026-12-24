@@ -31,7 +31,7 @@ RowLayout {
 			Layout.fillWidth: true
 			Layout.preferredWidth: 160 * Screen.devicePixelRatio
 			id: currentConditionsLabel
-			text: weatherData.todaysForecastLabel
+			text: weatherData.currentConditions
 			font.pixelSize: currentWeatherView.forecastFontSize
 			elide: Text.ElideRight
 			// wrapMode: Text.Wrap

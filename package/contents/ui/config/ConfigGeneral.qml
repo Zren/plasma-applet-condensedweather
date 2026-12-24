@@ -32,16 +32,11 @@ LibConfig.FormKCM {
 		text: i18n("Show weather details")
 	}
 
-	RowLayout {
-		Item {
-			implicitWidth: Kirigami.Units.largeSpacing * 2
-		}
-		LibConfig.CheckBox {
-			configKey: "showWarnings"
-			text: i18n("Show weather warnings")
-			enabled: showDetails.checked
-		}
-	}
+	QQC2.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: i18n("Official weather warnings are not provided by Open-Meteo.")
+    }
 
 	LibConfig.CheckBox {
 		configKey: "showBackground"

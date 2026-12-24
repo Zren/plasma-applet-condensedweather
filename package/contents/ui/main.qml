@@ -14,7 +14,10 @@ PlasmoidItem {
 	}
 
 	Plasmoid.icon: weatherData.currentConditionIconName
-	toolTipMainText: weatherData.currentConditions
+	toolTipMainText: weatherData.currentConditions || i18n("Weather")
+    toolTipSubText: [weatherData.location, weatherData.currentTemp === weatherData.currentTemp
+            ? weatherData.formatTemp(weatherData.currentTemp, false, false) : "",
+        weatherData.localUpdateTime, weatherData.errorMessage, "Open-Meteo"].filter(function(text) { return !!text }).join(" · ")
 
 	fullRepresentation: Item {
 		readonly property bool isDesktopContainment: plasmoid.location == PlasmaCore.Types.Floating
@@ -39,8 +42,31 @@ PlasmoidItem {
 		ForecastLayout {
 			id: forecastLayout
 			anchors.fill: parent
-			visible: !weatherData.needsConfiguring
-		}
+			visible: !weatherData.needsConfiguring && weatherData.hasData
+        }
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 300 * Screen.devicePixelRatio)
+            visible: !weatherData.needsConfiguring && !weatherData.hasData
+            PlasmaComponents3.BusyIndicator {
+                Layout.alignment: Qt.AlignHCenter
+                running: weatherData.connectingToSource
+                visible: running
+            }
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: weatherData.connectingToSource ? i18n("Loading weather…") : weatherData.errorMessage
+            }
+            PlasmaComponents3.Button {
+                Layout.alignment: Qt.AlignHCenter
+                visible: !weatherData.connectingToSource
+                text: i18n("Refresh")
+                onClicked: weatherData.refresh()
+            }
+        }
 
 	}
 

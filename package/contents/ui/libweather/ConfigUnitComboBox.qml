@@ -1,44 +1,22 @@
-// Version 4
-
+// SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
 import QtQuick.Controls as QQC2
 
 QQC2.ComboBox {
-	property string configKey
-
-	textRole: "display"
-
-	property bool populated: false
-
-	// Bug: Switching from ConfigUnits to another page will set
-	// WeatherPlugin.TemperatureUnitListModel to null. The
-	// default weather widget segfaults.
-	enabled: populated
-
-	onCurrentIndexChanged: {
-		// console.log('currentIndex', currentIndex, populated)
-		if (configKey && model && model.unitIdForListIndex && populated) {
-			var nextValue = model.unitIdForListIndex(currentIndex)
-			serializeWith(nextValue)
-		}
-	}
-
-	// Note that this function is overloaded to call
-	// DisplayUnits.set____UnitId(nextValue) which will
-	// serialize 0 if nextValue is the locale default.
-	function serializeWith(nextValue) {
-		// console.log('UrlComboBox.serializeWith', nextValue)
-		if (plasmoid.configuration[configKey] === nextValue) {
-			return
-		}
-		plasmoid.configuration[configKey] = nextValue
-	}
-
-	function populateWith(unitId) {
-		// console.log('populateWith', unitId, model, model && model.unitIdForListIndex)
-		if (model && model.unitIdForListIndex) {
-			currentIndex = model.listIndexForUnitId(unitId)
-			populated = true
-		}
-	}
+    property var configuration
+    property string configKey
+    textRole: "text"
+    valueRole: "unitId"
+    currentIndex: {
+        var selected = configuration ? configuration[configKey] : 0
+        if (model)
+            for (var i = 0; i < model.length; i++)
+                if (model[i].unitId === selected)
+                    return i
+        return 0
+    }
+    onActivated: {
+        if (configuration)
+            configuration[configKey] = currentValue
+    }
 }

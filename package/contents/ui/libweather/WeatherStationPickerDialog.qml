@@ -36,6 +36,7 @@ Window {
 
 	function close() {
 		dialog.visible = false;
+		stationPicker.resetSearch()
 	}
 
 

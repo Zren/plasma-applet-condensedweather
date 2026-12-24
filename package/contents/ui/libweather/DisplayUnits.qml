@@ -4,6 +4,7 @@ import QtQuick
 
 QtObject {
 	id: displayUnits
+	property var configuration: plasmoid ? plasmoid.configuration : null
 
 	// https://doc.qt.io/qt-5/qml-qtqml-locale.html#measurementSystem-prop
 	readonly property bool localeUsesMetric: Qt.locale().measurementSystem == Locale.MetricSystem
@@ -40,31 +41,31 @@ QtObject {
 
 	//---
 	readonly property int temperatureUnitId: {
-		if (plasmoid.configuration.temperatureUnitId === 0) { // Use locale default
+		if (!configuration || configuration.temperatureUnitId === 0) { // Use locale default
 			return locale_temperatureUnitId
 		} else {
-			return plasmoid.configuration.temperatureUnitId
+			return configuration.temperatureUnitId
 		}
 	}
 	readonly property int windSpeedUnitId: {
-		if (plasmoid.configuration.windSpeedUnitId === 0) { // Use locale default
+		if (!configuration || configuration.windSpeedUnitId === 0) { // Use locale default
 			return locale_windSpeedUnitId
 		} else {
-			return plasmoid.configuration.windSpeedUnitId
+			return configuration.windSpeedUnitId
 		}
 	}
 	readonly property int pressureUnitId: {
-		if (plasmoid.configuration.pressureUnitId === 0) { // Use locale default
+		if (!configuration || configuration.pressureUnitId === 0) { // Use locale default
 			return locale_pressureUnitId
 		} else {
-			return plasmoid.configuration.pressureUnitId
+			return configuration.pressureUnitId
 		}
 	}
 	readonly property int visibilityUnitId: {
-		if (plasmoid.configuration.visibilityUnitId === 0) { // Use locale default
+		if (!configuration || configuration.visibilityUnitId === 0) { // Use locale default
 			return locale_visibilityUnitId
 		} else {
-			return plasmoid.configuration.visibilityUnitId
+			return configuration.visibilityUnitId
 		}
 	}
 
@@ -72,20 +73,21 @@ QtObject {
 	function setDisplayUnit(key, nextValue) {
 		// console.log('setDisplayUnit', key, nextValue)
 		var localeUnitId = displayUnits['locale_' + key + 'UnitId']
-		var configUnitId = plasmoid.configuration[key + 'UnitId']
+		if (!configuration) return
+		var configUnitId = configuration[key + 'UnitId']
 		// console.log('\t', 'localeUnitId', localeUnitId)
 		// console.log('\t', 'configUnitId', configUnitId)
 
 		if (localeUnitId === nextValue) {
 			if (configUnitId != 0) {
 				// console.log('\t\t', 'config', key + 'UnitId', 0)
-				plasmoid.configuration[key + 'UnitId'] = 0
+				configuration[key + 'UnitId'] = 0
 			}
 		} else if (configUnitId === nextValue) {
 			return
 		} else { // configUnitId !== nextValue
 			// console.log('\t\t', 'config', key + 'UnitId', nextValue)
-			plasmoid.configuration[key + 'UnitId'] = nextValue
+			configuration[key + 'UnitId'] = nextValue
 		}
 	}
 	function setTemperatureUnitId(nextValue) {

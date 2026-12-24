@@ -10,18 +10,18 @@ msgstr ""
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
+"Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
 #: ../metadata.json
 msgid "Condensed Weather"
-msgstr ""
+msgstr "Condensed Weather"
 
 #: ../metadata.json
 msgid "Current and Daily Weather Forecast"
-msgstr ""
+msgstr "Condições atuais e previsão diária"
 
 #: ../contents/config/config.qml
 msgid "General"
@@ -29,7 +29,7 @@ msgstr "Geral"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Show weather details"
-msgstr ""
+msgstr "Exibir detalhes meteorológicos"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Show weather warnings"
@@ -41,11 +41,11 @@ msgstr "Exibir plano de fundo"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Days Visible:"
-msgstr ""
+msgstr "Dias visíveis:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "0 = Show all available data"
-msgstr ""
+msgstr "0 = Mostrar todos os dados disponíveis"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Font Family:"
@@ -53,7 +53,7 @@ msgstr "Fonte"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Forecast:"
-msgstr ""
+msgstr "Previsão:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgctxt "font size suffix"
@@ -62,31 +62,31 @@ msgstr ""
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Temp:"
-msgstr ""
+msgstr "Temperatura:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Date:"
-msgstr ""
+msgstr "Data:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Min/Max Temp:"
-msgstr ""
+msgstr "Temperatura mín./máx.:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Details:"
-msgstr ""
+msgstr "Detalhes:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Text:"
-msgstr ""
+msgstr "Texto:"
 
 #: ../contents/ui/config/ConfigGeneral.qml
 msgid "Outline:"
-msgstr ""
+msgstr "Contorno:"
 
 #: ../contents/ui/DetailsView.qml
 msgid "Updated at %1"
-msgstr ""
+msgstr "Atualizado às %1"
 
 #: ../contents/ui/libconfig/FontFamily.qml
 msgctxt "Use default font"
@@ -95,8 +95,146 @@ msgstr "Padrão"
 
 #: ../contents/ui/libweather/WeatherData.qml
 msgid "Wind:"
-msgstr ""
+msgstr "Vento:"
 
 #: ../contents/ui/main.qml
 msgid "Refresh"
 msgstr "Atualizar"
+
+msgid "Clear sky"
+msgstr "Céu limpo"
+
+msgid "Mainly clear"
+msgstr "Predominantemente limpo"
+
+msgid "Partly cloudy"
+msgstr "Parcialmente nublado"
+
+msgid "Overcast"
+msgstr "Encoberto"
+
+msgid "Fog"
+msgstr "Nevoeiro"
+
+msgid "Light drizzle"
+msgstr "Garoa leve"
+
+msgid "Drizzle"
+msgstr "Garoa"
+
+msgid "Freezing drizzle"
+msgstr "Garoa congelante"
+
+msgid "Light rain"
+msgstr "Chuva leve"
+
+msgid "Rain"
+msgstr "Chuva"
+
+msgid "Heavy rain"
+msgstr "Chuva forte"
+
+msgid "Freezing rain"
+msgstr "Chuva congelante"
+
+msgid "Snow"
+msgstr "Neve"
+
+msgid "Rain showers"
+msgstr "Pancadas de chuva"
+
+msgid "Snow showers"
+msgstr "Pancadas de neve"
+
+msgid "Thunderstorm"
+msgstr "Trovoada"
+
+msgid "Thunderstorm with hail"
+msgstr "Trovoada com granizo"
+
+msgid "Unknown conditions"
+msgstr "Condições desconhecidas"
+
+msgid "%1 (rain: %2%)"
+msgstr "%1 (chuva: %2%)"
+
+msgid "Feels like:"
+msgstr "Sensação térmica:"
+
+msgid "Visibility:"
+msgstr "Visibilidade:"
+
+msgid "Surface pressure:"
+msgstr "Pressão local:"
+
+msgid "Humidity:"
+msgstr "Umidade:"
+
+msgid "SW"
+msgstr "SO"
+
+msgid "W"
+msgstr "O"
+
+msgid "NW"
+msgstr "NO"
+
+msgid "Weather update failed. Check your connection and try again."
+msgstr "Falha ao atualizar o tempo. Verifique a conexão e tente novamente."
+
+msgid "Weather request timed out. Try again later."
+msgstr "Tempo limite da consulta meteorológica excedido. Tente novamente mais tarde."
+
+msgid "Invalid weather response. Try again later."
+msgstr "Resposta meteorológica inválida. Tente novamente mais tarde."
+
+msgid "Location search failed. Check your connection and try again."
+msgstr "Falha na pesquisa de localidades. Verifique a conexão e tente novamente."
+
+msgid "Location search timed out."
+msgstr "Tempo limite da pesquisa de localidades excedido."
+
+msgid "Invalid location response. Try again later."
+msgstr "Resposta de localização inválida. Tente novamente mais tarde."
+
+msgid "No locations found."
+msgstr "Nenhuma localidade encontrada."
+
+msgid "Search"
+msgstr "Pesquisar"
+
+msgid "Choose a location again."
+msgstr "Selecione a localização novamente."
+
+msgid "Weather data adapted from %1; location data from %2. %3."
+msgstr "Dados meteorológicos adaptados de %1; dados de localização de %2. %3."
+
+msgid "Official weather warnings are not provided by Open-Meteo."
+msgstr "O Open-Meteo não fornece alertas meteorológicos oficiais."
+
+msgid "System default"
+msgstr "Padrão do sistema"
+
+msgid "Celsius (°C)"
+msgstr "Celsius (°C)"
+
+msgid "Fahrenheit (°F)"
+msgstr "Fahrenheit (°F)"
+
+msgid "Kelvin (K)"
+msgstr "Kelvin (K)"
+
+msgid "Knots (kn)"
+msgstr "Nós (kn)"
+
+msgid "Weather data: %1 (local time)"
+msgstr "Dados do tempo: %1 (hora local)"
+
+msgid "Update failed — showing last available data."
+msgstr "Falha na atualização — exibindo os últimos dados disponíveis."
+
+msgid "Weather"
+msgstr "Tempo"
+
+msgid "Loading weather…"
+msgstr "Carregando dados meteorológicos…"

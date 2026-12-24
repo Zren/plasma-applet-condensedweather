@@ -19,13 +19,13 @@ RowLayout {
 	Layout.fillWidth: true
 
 	property var configKey: 'source'
-	readonly property var configValue: configKey ? plasmoid.configuration[configKey] : ''
+	readonly property string configValue: configKey && plasmoid ? plasmoid.configuration[configKey] || "" : ""
 
 	property var stationPicker: WeatherStationPickerDialog {
 		id: stationPicker
 
 		onAccepted: {
-			if (configKey) {
+			if (configKey && plasmoid) {
 				plasmoid.configuration[configKey] = source
 			}
 		}
@@ -39,13 +39,13 @@ RowLayout {
 
 		text: {
 			var sourceDetails = configValue.split('|')
-			if (sourceDetails.length > 2) {
+			if (sourceDetails.length === 5 && sourceDetails[0] === "openmeteo") {
 				return i18ndc("plasma_applet_org.kde.plasma.weather",
 					"A weather station location and the weather service it comes from",
 					"%1 (%2)",
-					sourceDetails[2], sourceDetails[0])
+					sourceDetails[2], "Open-Meteo")
 			}
-			return ""
+			return configValue ? i18n("Choose a location again.") : ""
 		}
 	}
 	QQC2.Button {

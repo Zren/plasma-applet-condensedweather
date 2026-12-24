@@ -81,24 +81,20 @@ ColumnLayout {
 		id: updatedAtLabel
 		Layout.fillWidth: true
 		horizontalAlignment: Text.AlignHCenter
-		readonly property var value: weatherData.oberservationTimestamp
-		readonly property bool hasValue: !!value // && !isNaN(new Date(value))
-		readonly property date valueDate: hasValue ? new Date(value) : new Date()
-		text: {
-			if (hasValue) {
-				var timestamp = Qt.formatTime(valueDate, Qt.DefaultLocaleShortDate)
-				if (timestamp) {
-					return i18n("Updated at %1", timestamp)
-				} else {
-					return ""
-				}
-			} else {
-				return ""
-			}
-		}
+        text: weatherData.localUpdateTime
+              ? i18n("Weather data: %1 (local time)", weatherData.localUpdateTime) : ""
+
 		opacity: 0.6
 		wrapMode: Text.Wrap
 	}
+
+    WLabel {
+        Layout.fillWidth: true
+        visible: weatherData.stale
+        text: i18n("Update failed — showing last available data.")
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+    }
 
 	WLabel {
 		id: locationLabel
