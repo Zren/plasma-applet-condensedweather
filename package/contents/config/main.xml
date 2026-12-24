@@ -35,6 +35,9 @@
 		<entry name="showDetails" type="bool">
 			<default>true</default>
 		</entry>
+		<entry name="showHourlyForecast" type="bool">
+			<default>true</default>
+		</entry>
 		<entry name="forecastFontSize" type="int">
 			<default>12</default>
 		</entry>

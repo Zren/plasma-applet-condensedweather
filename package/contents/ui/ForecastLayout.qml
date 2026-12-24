@@ -37,6 +37,7 @@ RowLayout {
 		id: detailsView
 		visible: plasmoid.configuration.showDetails
 		Layout.alignment: Qt.AlignTop
+        Layout.fillHeight: detailsView.showHourly
 		model: weatherData.detailsModel
 	}
 }

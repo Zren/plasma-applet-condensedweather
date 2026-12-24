@@ -9,168 +9,191 @@
  */
 
 import QtQuick
-
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.plasma5support as Plasma5Support
-
-import org.kde.plasma.private.weather as WeatherPlugin
-
+import "OpenMeteo.js" as Meteo
 
 ColumnLayout {
-	id: root
+    id: root
 
-	// Use weather dataengine to list weather providers instead of plasmoid.nativeInterface.providers
-	property alias providers: weatherDataSource.ionServiceList
-	readonly property bool hasProviders: providers.length > 0
-	property var weatherDataSource: Plasma5Support.DataSource {
-		id: weatherDataSource
-		engine: "weather"
-		connectedSources: ['ions']
+    property string source: ""
+    property var request: null
+    property var requestFactory: function() { return new XMLHttpRequest() }
+    property bool searching: false
+    property bool initialized: false
+    property string message: ""
+    readonly property var providers: ["openmeteo"]
 
-		// {"bbcukmet":"BBC Weather|bbcukmet","envcan":"Environment Canada|envcan","noaa":"NOAA's National Weather Service|noaa","wettercom":"wetter.com|wettercom"}
-		readonly property var ions: data['ions']
-		readonly property var ionServiceList: {
-			if (ions) {
-				return Object.keys(ions).map(function(ion){
-					// In Plasma6, all ions are prefixed with plasma_engine_
-					// however we need to use just 'envcan' like in Plasma5.
-					return ion.replace('plasma_engine_', '')
-				})
-			} else {
-				return []
-			}
-		}
-		// onIonsChanged: console.log('ions', JSON.stringify(ions))
-		// onIonServiceListChanged: console.log('ionServiceList', JSON.stringify(ionServiceList))
-	}
+    function cancelSearch() {
+        var old = request
+        request = null
+        timeoutTimer.stop()
+        searching = false
+        if (old)
+            old.abort()
+    }
 
-	property string source
-	readonly property bool canSearch: !!searchStringEdit.text && hasProviders
+    function resetSearch() {
+        searchDelayTimer.stop()
+        cancelSearch()
+        source = ""
+        locationListView.currentIndex = -1
+        locationListModel.clear()
+        message = ""
+    }
 
-	function searchLocation() {
-		if (!canSearch) {
-			return;
-		}
-		noSearchResultReport.visible = false;
-		source = "";
-		locationListModel.searchLocations(searchStringEdit.text, root.providers);
-	}
+    function searchLocation(searchText) {
+        var query = (typeof searchText === "string" ? searchText : searchStringEdit.text).trim()
+        resetSearch()
+        if (query.length < 2)
+            return
+        var language = Qt.locale().name.split("_")[0]
+        var incoming = requestFactory()
+        request = incoming
+        searching = true
+        incoming.onreadystatechange = function() {
+            if (incoming.readyState !== XMLHttpRequest.DONE || root.request !== incoming)
+                return
+            root.request = null
+            timeoutTimer.stop()
+            root.searching = false
+            if (incoming.status !== 200) {
+                root.message = i18n("Location search failed. Check your connection and try again.")
+                return
+            }
+            try {
+                var results = Meteo.locations(JSON.parse(incoming.responseText))
+                for (var i = 0; i < results.length; i++)
+                    locationListModel.append(results[i])
+                if (locationListModel.count > 0) {
+                    locationListView.currentIndex = 0
+                    root.source = locationListModel.get(0).source
+                } else {
+                    root.message = i18n("No locations found.")
+                }
+            } catch (error) {
+                root.message = i18n("Invalid location response. Try again later.")
+            }
+        }
+        try {
+            incoming.open("GET", Meteo.searchUrl(query, language))
+            timeoutTimer.restart()
+            incoming.send()
+        } catch (error) {
+            cancelSearch()
+            message = i18n("Location search failed. Check your connection and try again.")
+        }
+    }
 
-	WeatherPlugin.LocationListModel {
-		id: locationListModel
-		onLocationSearchDone: {
-			if (!success) {
-				noSearchResultReport.text = i18ndc("plasma_applet_org.kde.plasma.weather", "@info", "No weather stations found for '%1'", searchString);
-				noSearchResultReport.visible = true;
-			} else {
-				// If we got any results, pre-select the top item to potentially
-				// save the user a step
-				locationListView.currentIndex = 0;
-				noSearchResultReport.visible = false;
-			}
-		}
-	}
+    ListModel { id: locationListModel }
 
-	RowLayout {
-		Layout.fillWidth: true
+    Timer {
+        id: searchDelayTimer
+        interval: 600
+        onTriggered: root.searchLocation()
+    }
 
-		enabled: root.hasProviders
+    Timer {
+        id: timeoutTimer
+        interval: 20000
+        onTriggered: {
+            root.cancelSearch()
+            root.message = i18n("Location search timed out.")
+        }
+    }
 
-		Kirigami.SearchField {
-			id: searchStringEdit
+    RowLayout {
+        Layout.fillWidth: true
 
-			Layout.fillWidth: true
-			Layout.minimumWidth: implicitWidth
-			focus: true
-			placeholderText: i18ndc("plasma_applet_org.kde.plasma.weather", "@info:placeholder", "Enter location")
+        Kirigami.SearchField {
+            id: searchStringEdit
+            Layout.fillWidth: true
+            Layout.minimumWidth: implicitWidth
+            focus: true
+            placeholderText: i18ndc("plasma_applet_org.kde.plasma.weather", "@info:placeholder", "Enter location")
+            onTextChanged: {
+                if (!root.initialized) return
+                root.resetSearch()
+                if (text.trim().length >= 2)
+                    searchDelayTimer.restart()
+            }
+            Keys.onUpPressed: {
+                if (locationListView.currentIndex > 0)
+                    locationListView.currentIndex--
+            }
+            Keys.onDownPressed: {
+                if (locationListView.currentIndex < locationListModel.count - 1)
+                    locationListView.currentIndex++
+            }
+        }
+        QQC2.Button {
+            text: i18n("Search")
+            icon.name: "search"
+            enabled: searchStringEdit.text.trim().length >= 2 && !root.searching
+            onClicked: root.searchLocation()
+        }
+    }
 
-			Timer {
-				id: searchDelayTimer
-				interval: 500
-				onTriggered: {
-					searchLocation();
-				}
-			}
+    QQC2.ScrollView {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        ListView {
+            id: locationListView
+            model: locationListModel
+            clip: true
+            focus: true
+            activeFocusOnTab: true
+            keyNavigationEnabled: true
+            currentIndex: -1
 
-			onTextChanged: {
-				searchDelayTimer.restart();
-			}
+            onCurrentIndexChanged: {
+                root.source = currentIndex >= 0 && currentIndex < locationListModel.count
+                      ? locationListModel.get(currentIndex).source : ""
+            }
 
-			Keys.onPressed: function(event) {
-				if (event.key == Qt.Key_Up) {
-					if (locationListView.currentIndex != 0) {
-						locationListView.currentIndex--;
-					}
-					event.accepted = true;
-				} else if (event.key == Qt.Key_Down) {
-					if (locationListView.currentIndex != locationListView.count - 1) {
-						locationListView.currentIndex++;
-					}
-					event.accepted = true;
-				} else {
-					event.accepted = false;
-				}
-			}
-		}
-	}
+            delegate: QQC2.ItemDelegate {
+                width: locationListView.width
+                text: model.display
+                highlighted: ListView.isCurrentItem
+                onClicked: {
+                    locationListView.forceActiveFocus()
+                    locationListView.currentIndex = index
+                }
+            }
 
-	QQC2.ScrollView {
-		Layout.fillWidth: true
-		Layout.fillHeight: true
+            QQC2.Label {
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.WordWrap
+                text: root.message
+                visible: !!text && !root.searching
+            }
+            QQC2.BusyIndicator {
+                anchors.centerIn: parent
+                running: root.searching
+                visible: running
+            }
+        }
+    }
 
-		enabled: root.hasProviders
+    QQC2.Label {
+        Layout.fillWidth: true
+        text: '<a href="https://www.geonames.org/">GeoNames</a> / <a href="https://open-meteo.com/">Open-Meteo</a>'
+        onLinkActivated: Qt.openUrlExternally(link)
+        horizontalAlignment: Text.AlignHCenter
+    }
 
-		Component.onCompleted: {
-			background.visible = true;
-		}
-
-		ListView {
-			id: locationListView
-			model: locationListModel
-			clip: true
-			focus: true
-			activeFocusOnTab: true
-			keyNavigationEnabled: true
-
-			onCurrentItemChanged: {
-				source = locationListModel.valueForListIndex(locationListView.currentIndex);
-			}
-
-			delegate: QQC2.ItemDelegate {
-				width: locationListView.width
-				text: model.display
-				highlighted: ListView.isCurrentItem
-
-				onClicked: {
-					locationListView.forceActiveFocus();
-					locationListView.currentIndex = index;
-				}
-			}
-
-			QQC2.Label {
-				id: noSearchResultReport
-
-				anchors.fill: parent
-				horizontalAlignment: Text.AlignHCenter
-				verticalAlignment: Text.AlignVCenter
-				wrapMode: Text.WordWrap
-				visible: false
-				enabled: false
-			}
-
-			QQC2.BusyIndicator {
-				id: busy
-
-				anchors.centerIn: parent
-
-				visible: locationListModel.validatingInput
-			}
-		}
-	}
-
-	Component.onCompleted: {
-		searchStringEdit.forceActiveFocus();
-	}
+    Component.onCompleted: {
+        initialized = true
+        searchStringEdit.forceActiveFocus()
+    }
+    Component.onDestruction: {
+        if (request) {
+            request.onreadystatechange = function() {}
+            request.abort()
+        }
+    }
 }
